@@ -1,0 +1,52 @@
+import nodemailer from "nodemailer";
+
+export type OtpPurpose = "verify" | "reset";
+
+function getTransport() {
+  const host = process.env.SMTP_HOST;
+  const port = Number(process.env.SMTP_PORT || 587);
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+
+  if (!host || !user || !pass || !process.env.MAIL_FROM) {
+    throw new Error("Email settings are missing in the environment variables");
+  }
+
+  return nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465, // port 587 uses STARTTLS, so secure stays false
+    auth: { user, pass },
+  });
+}
+
+export async function sendOtpEmail(
+  to: string,
+  code: string,
+  purpose: OtpPurpose
+) {
+  const isVerify = purpose === "verify";
+  const subject = isVerify
+    ? "Verify your email for Interview Prep Hub"
+    : "Reset your Interview Prep Hub password";
+  const intro = isVerify
+    ? "Use this code to verify your email address:"
+    : "Use this code to reset your password:";
+
+  const text = `${intro} ${code}\n\nThe code expires in 10 minutes. If you did not request it, you can ignore this email.`;
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:420px;margin:auto">
+      <h2>Interview Prep Hub</h2>
+      <p>${intro}</p>
+      <p style="font-size:32px;letter-spacing:6px;font-weight:bold">${code}</p>
+      <p style="color:#666">The code expires in 10 minutes. If you did not request it, you can ignore this email.</p>
+    </div>`;
+
+  await getTransport().sendMail({
+    from: `Interview Prep Hub <${process.env.MAIL_FROM}>`,
+    to,
+    subject,
+    text,
+    html,
+  });
+}

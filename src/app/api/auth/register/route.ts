@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import { connectDB } from "../../../../lib/mongodb";
-import { setAuthCookie, signToken } from "../../../../lib/auth";
+import { issueOtp } from "../../../../lib/otp";
 import { User } from "../../../../models/User";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -32,23 +32,45 @@ export async function POST(request: Request) {
 
     await connectDB();
 
+    const passwordHash = await bcrypt.hash(password, 10);
     const existing = await User.findOne({ email });
-    if (existing) {
+
+    if (existing && existing.emailVerified !== false) {
       return NextResponse.json(
         { error: "That email is already registered" },
         { status: 409 }
       );
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
-    const user = await User.create({ name, email, passwordHash });
+    if (existing) {
+      // Started registering before but never verified: let them try again
+      existing.name = name;
+      existing.passwordHash = passwordHash;
+      await existing.save();
+    } else {
+      await User.create({ name, email, passwordHash, emailVerified: false });
+    }
 
-    await setAuthCookie(signToken(String(user._id)));
-    return NextResponse.json(
-      { id: String(user._id), name: user.name, email: user.email },
-      { status: 201 }
-    );
+    const sent = await issueOtp(email, "verify");
+    if (!sent.ok) {
+      return NextResponse.json(
+        { error: sent.error, needsVerification: true, email },
+        { status: sent.status }
+      );
+    }
+
+    return NextResponse.json({ needsVerification: true, email }, { status: 201 });
   } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      (error as { code?: number }).code === 11000
+    ) {
+      return NextResponse.json(
+        { error: "That email is already registered" },
+        { status: 409 }
+      );
+    }
     console.error(error);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }

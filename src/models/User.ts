@@ -9,9 +9,11 @@ const userSchema = new Schema(
       unique: true,
       lowercase: true,
       trim: true,
-      maxlength: 254,
     },
     passwordHash: { type: String, required: true },
+    // Accounts created before email verification existed stay verified (default true).
+    // The register route must set emailVerified: false explicitly for new accounts.
+    emailVerified: { type: Boolean, default: true },
   },
   { timestamps: true }
 );
