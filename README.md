@@ -4,13 +4,30 @@ A full-stack web app for saving interview questions, writing your own answers an
 
 **Live demo:** https://interview-prep-omega-livid.vercel.app
 
-![Login screen in dark mode](docs/screenshots/login-dark.png)
+<p align="center">
+  <img src="docs/screenshots/dashboard-dark.png" alt="Dashboard in dark mode" width="900">
+</p>
 
-| Dashboard (dark) | Dashboard (light) |
-| --- | --- |
-| ![Dashboard in dark mode](docs/screenshots/dashboard-dark.png) | ![Dashboard in light mode](docs/screenshots/dashboard-light.png) |
+## Screenshots
 
-![Dashboard on a phone](docs/screenshots/mobile.png)
+<table>
+  <tr>
+    <td align="center"><b>Login (dark)</b><br><img src="docs/screenshots/login-dark.png" alt="Login screen in dark mode"></td>
+    <td align="center"><b>Dashboard (light)</b><br><img src="docs/screenshots/dashboard-light.png" alt="Dashboard in light mode"></td>
+  </tr>
+</table>
+
+<p align="center">
+  <b>Your questions</b><br>
+  <img src="docs/screenshots/questions-dark.png" alt="List of saved questions with answers" width="900">
+</p>
+
+<p align="center">
+  <b>On a phone</b><br>
+  <img src="docs/screenshots/mobile.png" alt="Dashboard on a phone" width="260">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/mobile-questions.png" alt="Questions list on a phone" width="260">
+</p>
 
 ## Features
 
@@ -100,4 +117,36 @@ This is a practice project and has not had a professional security audit.
    npm run dev
    ```
 
-   Open http://localhost:3000 and check
+   Open http://localhost:3000 and check http://localhost:3000/api/health.
+
+4. Run the tests:
+
+   ```bash
+   npx jest
+   ```
+
+## Tests
+
+Jest tests cover the rules that decide whether a request is accepted: question validation, password rules and strength, login lockout timing, and password hashing (including checking old bcrypt hashes).
+
+## Project structure
+
+```
+src/
+  app/
+    api/auth/        register, login, logout, me, verify, reset routes
+    api/questions/   list, create, update, delete
+    page.tsx         dashboard and revision list
+  components/        AuthForm, ThemeToggle, terminal-style UI pieces
+  lib/               database, auth, email, one-time codes, passwords,
+                     lockout, validation (with tests)
+  models/            User, Question, Otp (Mongoose)
+```
+
+## What I learned
+
+Building this project was practice for TypeScript, Next.js, MongoDB and testing: designing a data model, protecting each user's data, sending email codes safely, handling passwords properly (hashing, lockout, migrating from bcrypt to Argon2id without locking anyone out), deploying with environment variables, and writing tests for the rules that matter.
+
+## Author
+
+Shafeek, BCA graduate based in Kochi, Kerala. Open to full-stack and frontend roles in Kochi, Bengaluru and Chennai.
