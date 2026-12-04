@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { passwordStrength, validatePassword } from "../lib/validatePassword";
 import { TerminalTyper, WindowBar } from "./TerminalUI";
 import ThemeToggle from "./ThemeToggle";
 
@@ -63,6 +64,42 @@ export function LogoMark() {
   );
 }
 
+// Bar and hint shown under the password field when choosing a new password
+function PasswordStrength({
+  password,
+  info,
+}: {
+  password: string;
+  info: { email: string; name: string };
+}) {
+  if (!password) return null;
+  const { score, label } = passwordStrength(password, info);
+  const hint = validatePassword(password, info);
+  const barColor =
+    score <= 1
+      ? "bg-red-500"
+      : score === 2
+        ? "bg-yellow-400"
+        : "bg-[var(--accent)]";
+
+  return (
+    <div className="mt-2" aria-live="polite">
+      <div className="flex gap-1">
+        {[1, 2, 3, 4].map((n) => (
+          <span
+            key={n}
+            className={`h-1 flex-1 rounded-full transition-colors ${
+              n <= score ? barColor : "bg-[var(--border-strong)]"
+            }`}
+          />
+        ))}
+      </div>
+      <p className="text-soft mt-1 text-xs font-bold">{label}</p>
+      {hint && <p className="text-muted text-xs">{hint}</p>}
+    </div>
+  );
+}
+
 export default function AuthForm({
   onAuthed,
 }: {
@@ -70,6 +107,8 @@ export default function AuthForm({
 }) {
   const [mode, setMode] = useState<Mode>("login");
   const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [confirm, setConfirm] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -88,6 +127,8 @@ export default function AuthForm({
     setError("");
     setNotice(message);
     setCode("");
+    setConfirm("");
+    setShowPw(false);
   }
 
   function bodyFor(current: Mode) {
@@ -108,6 +149,25 @@ export default function AuthForm({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+
+    // Choosing a new password: check the rules and the confirmation first
+    if (mode === "register" || mode === "reset") {
+      const problem = validatePassword(form.password, {
+        email: form.email.trim(),
+        name: mode === "register" ? form.name : "",
+      });
+      if (problem) {
+        setNotice("");
+        setError(problem);
+        return;
+      }
+      if (form.password !== confirm) {
+        setNotice("");
+        setError("Passwords do not match");
+        return;
+      }
+    }
+
     setBusy(true);
     setError("");
     setNotice("");
@@ -186,6 +246,8 @@ export default function AuthForm({
     mode === "login" || mode === "register" || mode === "forgot";
   const showPassword =
     mode === "login" || mode === "register" || mode === "reset";
+  const choosingPassword = mode === "register" || mode === "reset";
+  const pwType = showPw ? "text" : "password";
 
   return (
     <main className="relative flex min-h-screen items-center justify-center px-4 py-12">
@@ -291,24 +353,66 @@ export default function AuthForm({
                   )}
 
                   {showPassword && (
+                    <div>
+                      <label className="block">
+                        <span className="t-label">
+                          {mode === "reset" ? "New password" : "Password"}
+                        </span>
+                        <div className="relative">
+                          <input
+                            className="field pr-16"
+                            type={pwType}
+                            autoComplete={
+                              choosingPassword
+                                ? "new-password"
+                                : "current-password"
+                            }
+                            placeholder={
+                              choosingPassword
+                                ? "At least 8 characters"
+                                : "Your password"
+                            }
+                            value={form.password}
+                            onChange={(e) =>
+                              setForm({ ...form, password: e.target.value })
+                            }
+                            required
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPw((v) => !v)}
+                            className="link-accent absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold"
+                            aria-label={
+                              showPw ? "Hide password" : "Show password"
+                            }
+                          >
+                            {showPw ? "Hide" : "Show"}
+                          </button>
+                        </div>
+                      </label>
+                      {choosingPassword && (
+                        <PasswordStrength
+                          password={form.password}
+                          info={{
+                            email: form.email.trim(),
+                            name: mode === "register" ? form.name : "",
+                          }}
+                        />
+                      )}
+                    </div>
+                  )}
+
+                  {choosingPassword && (
                     <label className="block">
-                      <span className="t-label">
-                        {mode === "reset" ? "New password" : "Password"}
-                      </span>
+                      <span className="t-label">Confirm password</span>
                       <input
                         className="field"
-                        type="password"
-                        placeholder="8 or more characters"
-                        value={form.password}
-                        onChange={(e) =>
-                          setForm({ ...form, password: e.target.value })
-                        }
+                        type={pwType}
+                        autoComplete="new-password"
+                        placeholder="Type the password again"
+                        value={confirm}
+                        onChange={(e) => setConfirm(e.target.value)}
                         required
-                        minLength={
-                          mode === "register" || mode === "reset"
-                            ? 8
-                            : undefined
-                        }
                       />
                     </label>
                   )}

@@ -14,6 +14,11 @@ const userSchema = new Schema(
     // Accounts created before email verification existed stay verified (default true).
     // The register route must set emailVerified: false explicitly for new accounts.
     emailVerified: { type: Boolean, default: true },
+    // Login lockout: wrong passwords in a row, and when the lock ends
+    failedLogins: { type: Number, default: 0 },
+    lockUntil: { type: Date },
+    // Goes up when the password changes, which logs out all older sessions
+    tokenVersion: { type: Number, default: 0 },
   },
   { timestamps: true }
 );

@@ -1,5 +1,8 @@
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
 import { cookies } from "next/headers";
+import { User } from "../models/User";
+import { connectDB } from "./mongodb";
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
@@ -10,8 +13,9 @@ if (!JWT_SECRET) {
 const COOKIE_NAME = "token";
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
-export function signToken(userId: string) {
-  return jwt.sign({ userId }, JWT_SECRET as string, {
+// tokenVersion goes up whenever the password changes, which ends older sessions
+export function signToken(userId: string, tokenVersion = 0) {
+  return jwt.sign({ userId, v: tokenVersion }, JWT_SECRET as string, {
     algorithm: "HS256",
     expiresIn: MAX_AGE_SECONDS,
   });
@@ -42,8 +46,19 @@ export async function getUserId(): Promise<string | null> {
   try {
     const payload = jwt.verify(token, JWT_SECRET as string, {
       algorithms: ["HS256"],
-    }) as { userId?: string };
-    return payload.userId ?? null;
+    }) as { userId?: string; v?: number };
+
+    if (!payload.userId || !mongoose.isValidObjectId(payload.userId)) {
+      return null;
+    }
+
+    // The token must still match the account's current session version
+    await connectDB();
+    const user = await User.findById(payload.userId).select("tokenVersion");
+    if (!user) return null;
+    if ((user.tokenVersion ?? 0) !== (payload.v ?? 0)) return null;
+
+    return payload.userId;
   } catch {
     return null;
   }

@@ -1,7 +1,8 @@
-import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import { connectDB } from "../../../../lib/mongodb";
 import { issueOtp } from "../../../../lib/otp";
+import { hashPassword } from "../../../../lib/password";
+import { validatePassword } from "../../../../lib/validatePassword";
 import { User } from "../../../../models/User";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -23,16 +24,15 @@ export async function POST(request: Request) {
     if (!EMAIL_PATTERN.test(email) || email.length > 254) {
       return NextResponse.json({ error: "Enter a valid email" }, { status: 400 });
     }
-    if (password.length < 8 || Buffer.byteLength(password) > 72) {
-      return NextResponse.json(
-        { error: "Password must be 8 to 72 characters" },
-        { status: 400 }
-      );
+
+    const passwordProblem = validatePassword(password, { email, name });
+    if (passwordProblem) {
+      return NextResponse.json({ error: passwordProblem }, { status: 400 });
     }
 
     await connectDB();
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await hashPassword(password);
     const existing = await User.findOne({ email });
 
     if (existing && existing.emailVerified !== false) {

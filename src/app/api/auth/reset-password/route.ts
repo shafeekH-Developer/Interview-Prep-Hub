@@ -1,7 +1,9 @@
-import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import { connectDB } from "../../../../lib/mongodb";
+import { sendPasswordChangedEmail } from "../../../../lib/mail";
 import { checkOtp } from "../../../../lib/otp";
+import { hashPassword } from "../../../../lib/password";
+import { validatePassword } from "../../../../lib/validatePassword";
 import { User } from "../../../../models/User";
 
 export async function POST(request: Request) {
@@ -20,11 +22,9 @@ export async function POST(request: Request) {
     }
 
     // Check the password first, so a weak password doesn't use up a code attempt
-    if (password.length < 8 || Buffer.byteLength(password) > 72) {
-      return NextResponse.json(
-        { error: "Password must be 8 to 72 characters" },
-        { status: 400 }
-      );
+    const passwordProblem = validatePassword(password, { email });
+    if (passwordProblem) {
+      return NextResponse.json({ error: passwordProblem }, { status: 400 });
     }
 
     await connectDB();
@@ -42,9 +42,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
 
-    user.passwordHash = await bcrypt.hash(password, 10);
+    user.passwordHash = await hashPassword(password);
     user.emailVerified = true; // they proved they own this email
+    user.failedLogins = 0; // a successful reset also lifts any login lock
+    user.lockUntil = undefined;
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1; // logs out every older session
     await user.save();
+
+    // Tell the owner. A mail failure must not undo the password change.
+    try {
+      await sendPasswordChangedEmail(user.email, user.name);
+    } catch (mailError) {
+      console.error("Password-changed email failed", mailError);
+    }
 
     return NextResponse.json({ ok: true });
   } catch (error) {

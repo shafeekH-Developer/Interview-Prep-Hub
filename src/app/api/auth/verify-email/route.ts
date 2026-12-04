@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     user.emailVerified = true;
     await user.save();
 
-    await setAuthCookie(signToken(String(user._id)));
+    await setAuthCookie(signToken(String(user._id), user.tokenVersion ?? 0));
     return NextResponse.json({
       id: String(user._id),
       name: user.name,
